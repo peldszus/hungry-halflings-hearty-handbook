@@ -182,6 +182,40 @@ describe('MealPlanView week navigation', () => {
     wrapper.unmount()
   })
 
+  it('opens the week stored in the URL', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = makeRouter()
+    router.push({ name: 'meal-plan', query: { week: '2' } })
+    await router.isReady()
+
+    const wrapper = mount(MealPlanView, { global: { plugins: [router, pinia] } })
+
+    expect(wrapper.text()).toContain('Jun 29, 2026')
+    expect(wrapper.text()).toContain('Jul 5, 2026')
+
+    wrapper.unmount()
+  })
+
+  it('keeps the URL in sync with the visible week', async () => {
+    vi.useRealTimers()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = makeRouter()
+    router.push({ name: 'meal-plan' })
+    await router.isReady()
+
+    const wrapper = mount(MealPlanView, { global: { plugins: [router, pinia] } })
+
+    clickIconButton(wrapper, mdiChevronRight)
+    await vi.waitFor(() => expect(router.currentRoute.value.query.week).toBe('1'))
+
+    clickIconButton(wrapper, mdiChevronLeft)
+    await vi.waitFor(() => expect(router.currentRoute.value.query.week).toBeUndefined())
+
+    wrapper.unmount()
+  })
+
   it('closes the edit dialog when navigating to a different week', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -197,6 +231,51 @@ describe('MealPlanView week navigation', () => {
     await flushPromises()
 
     expect(wrapper.vm.editDialog).toBe(false)
+
+    wrapper.unmount()
+  })
+})
+
+describe('MealPlanView returning from a recipe', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    // Freeze only the date so relative weeks are deterministic while router navigation still
+    // settles on real timers.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-17T12:00:00'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('returns to the week the recipe was opened from', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const recipes = useRecipesStore()
+    const mealPlan = useMealPlanStore()
+    const recipe = recipes.addRecipe({ name: 'Stew', ingredients: [], servings: 2 })
+    // Monday of next week, the week the recipe is opened from below.
+    mealPlan.assign('2026-06-22', recipe.id)
+
+    const router = makeRouter()
+    router.push({ name: 'meal-plan' })
+    await router.isReady()
+
+    const wrapper = mount({ template: '<router-view />' }, { global: { plugins: [router, pinia] } })
+
+    clickIconButton(wrapper, mdiChevronRight)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Jun 22, 2026'))
+
+    await wrapper.findAll('[data-testid="meal-btn"] button')[0].trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('recipe-detail'))
+
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('meal-plan'))
+
+    expect(wrapper.text()).toContain('Jun 22, 2026')
+    expect(wrapper.text()).toContain('Jun 28, 2026')
 
     wrapper.unmount()
   })
