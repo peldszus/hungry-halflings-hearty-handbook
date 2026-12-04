@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, reactive, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   mdiChevronLeft,
   mdiChevronRight,
@@ -26,11 +26,28 @@ import { computeSwapShifts, computeMoveShifts } from '@/utils/dragShift'
 import { formatAssignmentUsageLines } from '@/utils/relativeTime'
 import { suggestMeals } from '@/utils/mealSuggestion'
 
+const route = useRoute()
 const router = useRouter()
 const recipesStore = useRecipesStore()
 const mealPlanStore = useMealPlanStore()
 
-const weekOffset = ref(0)
+// The visible week lives in the URL so opening a recipe and coming back — or reloading — lands
+// on the same week instead of resetting to the current one.
+function weekOffsetFromQuery(): number {
+  const raw = route.query.week
+  const parsed = typeof raw === 'string' ? Number(raw) : NaN
+  return Number.isInteger(parsed) ? parsed : 0
+}
+
+const weekOffset = ref(weekOffsetFromQuery())
+
+watch(weekOffset, (offset) => {
+  const query = { ...route.query }
+  if (offset === 0) delete query.week
+  else query.week = String(offset)
+  router.replace({ name: 'meal-plan', query })
+})
+
 const searchText = ref('')
 const editDialog = ref(false)
 const editDialogDate = ref('')
