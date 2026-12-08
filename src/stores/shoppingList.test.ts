@@ -195,4 +195,175 @@ describe('shoppingList store', () => {
 
     expect(store.items).toEqual([{ ingredient: 'Onion', quantity: 3, unit: 'pc' }])
   })
+
+  it('creates a persisted snapshot with unchecked items', () => {
+    const recipes = useRecipesStore()
+    const mealPlan = useMealPlanStore()
+    const recipe = recipes.addRecipe({
+      name: 'Curry',
+      ingredients: [ing('rice', { quantity: 2, unit: 'kg' })],
+      servings: 2,
+    })
+    mealPlan.assign('2026-06-14', recipe.id)
+
+    const store = useShoppingListStore()
+    store.setRange('2026-06-14', '2026-06-20')
+    const list = store.createList()
+
+    expect(list).toBeDefined()
+    expect(list?.items).toEqual([{ ingredient: 'rice', quantity: 2, unit: 'kg', checked: false }])
+    expect(store.savedLists).toEqual([list])
+    expect(JSON.parse(localStorage.getItem('shoppingLists')!)).toEqual([list])
+  })
+
+  it('does not change a saved list when the meal plan changes later', () => {
+    const recipes = useRecipesStore()
+    const mealPlan = useMealPlanStore()
+    const curry = recipes.addRecipe({ name: 'Curry', ingredients: [ing('rice')], servings: 2 })
+    const soup = recipes.addRecipe({ name: 'Soup', ingredients: [ing('carrot')], servings: 2 })
+    mealPlan.assign('2026-06-14', curry.id)
+
+    const store = useShoppingListStore()
+    store.setRange('2026-06-14', '2026-06-20')
+    const list = store.createList()!
+    mealPlan.assign('2026-06-15', soup.id)
+
+    expect(store.savedLists[0].items).toEqual(list.items)
+    expect(list.items.map((item) => item.ingredient)).toEqual(['rice'])
+  })
+
+  it('does not create a list for a missing or inverted date range', () => {
+    const store = useShoppingListStore()
+
+    expect(store.canCreate).toBe(false)
+    expect(store.createList()).toBeUndefined()
+
+    store.setRange('2026-06-20', '2026-06-14')
+    expect(store.canCreate).toBe(false)
+    expect(store.createList()).toBeUndefined()
+    expect(store.savedLists).toEqual([])
+  })
+
+  it('sorts saved lists by start date, then end date and creation time', () => {
+    const store = useShoppingListStore()
+    store.replaceAll([
+      {
+        id: 'later',
+        startDate: '2026-07-01',
+        endDate: '2026-07-07',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        items: [],
+      },
+      {
+        id: 'earlier',
+        startDate: '2026-06-01',
+        endDate: '2026-06-07',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        items: [],
+      },
+      {
+        id: 'earlier-long',
+        startDate: '2026-06-01',
+        endDate: '2026-06-14',
+        createdAt: '2026-06-02T00:00:00.000Z',
+        items: [],
+      },
+    ])
+
+    expect(store.sortedLists.map((list) => list.id)).toEqual(['earlier', 'earlier-long', 'later'])
+  })
+
+  it('toggles an item and persists the change', () => {
+    const store = useShoppingListStore()
+    store.replaceAll([
+      {
+        id: 'list-1',
+        startDate: '2026-06-14',
+        endDate: '2026-06-20',
+        createdAt: '2026-06-13T10:00:00.000Z',
+        items: [
+          { ingredient: 'flour', quantity: 500, unit: 'g', checked: false },
+          { ingredient: 'salt', checked: false },
+        ],
+      },
+    ])
+
+    store.toggleItem('list-1', 0)
+
+    expect(store.getList('list-1')?.items[0].checked).toBe(true)
+    expect(JSON.parse(localStorage.getItem('shoppingLists')!)[0].items[0].checked).toBe(true)
+
+    store.toggleItem('list-1', 0)
+    expect(store.getList('list-1')?.items[0].checked).toBe(false)
+  })
+
+  it('ignores toggling an unknown list or item index', () => {
+    const store = useShoppingListStore()
+    store.replaceAll([
+      {
+        id: 'list-1',
+        startDate: '2026-06-14',
+        endDate: '2026-06-20',
+        createdAt: '2026-06-13T10:00:00.000Z',
+        items: [{ ingredient: 'salt', checked: false }],
+      },
+    ])
+
+    store.toggleItem('missing', 0)
+    store.toggleItem('list-1', 99)
+
+    expect(store.getList('list-1')?.items[0].checked).toBe(false)
+  })
+
+  it('removes a list and restores it with its original id', () => {
+    const store = useShoppingListStore()
+    const list = {
+      id: 'list-1',
+      startDate: '2026-06-14',
+      endDate: '2026-06-20',
+      createdAt: '2026-06-13T10:00:00.000Z',
+      items: [{ ingredient: 'salt', checked: false }],
+    }
+    store.replaceAll([list])
+
+    store.removeList('list-1')
+    expect(store.savedLists).toEqual([])
+    expect(localStorage.getItem('shoppingLists')).toBe('[]')
+
+    store.restoreList(list)
+    expect(store.savedLists).toEqual([list])
+  })
+
+  it('does not restore a list whose id is already present', () => {
+    const store = useShoppingListStore()
+    const list = {
+      id: 'list-1',
+      startDate: '2026-06-14',
+      endDate: '2026-06-20',
+      createdAt: '2026-06-13T10:00:00.000Z',
+      items: [],
+    }
+    store.replaceAll([list])
+
+    store.restoreList(list)
+
+    expect(store.savedLists).toEqual([list])
+  })
+
+  it('reloads saved lists from localStorage', () => {
+    const store = useShoppingListStore()
+    const list = {
+      id: 'list-1',
+      startDate: '2026-06-14',
+      endDate: '2026-06-20',
+      createdAt: '2026-06-13T10:00:00.000Z',
+      items: [{ ingredient: 'salt', checked: true }],
+    }
+    store.replaceAll([list])
+
+    setActivePinia(createPinia())
+    const reloaded = useShoppingListStore()
+
+    expect(reloaded.savedLists).toEqual([list])
+  })
 })

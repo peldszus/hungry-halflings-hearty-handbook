@@ -41,14 +41,15 @@ src/
   stores/
     recipes.ts         # Pinia store: recipe CRUD (localStorage key 'recipes')
     mealPlan.ts        # Pinia store: date → recipe assignments (key 'mealPlan')
-    shoppingList.ts    # Pinia store: derived ingredient list (not persisted)
+    shoppingList.ts    # Pinia store: saved shopping lists + derived preview (key 'shoppingLists')
   views/
     HomeView.vue       # Dashboard with summary counts
     RecipesView.vue    # Recipe list, search and add
     RecipeDetailView.vue  # Single recipe: actions, metadata, ingredients
     RecipeEditView.vue    # Add/edit recipe form (also used for /recipes/new)
     MealPlanView.vue      # Week calendar with recipe assignment and notes
-    ShoppingListView.vue  # Date range + ingredient list
+    ShoppingListView.vue  # Saved shopping lists + date-range preview
+    ShoppingListDetailView.vue  # Tick off items in a saved shopping list
   components/
     NavBar.vue         # Top app bar + bottom navigation
     AppMenu.vue        # App bar overflow menu: theme options, export/import

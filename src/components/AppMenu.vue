@@ -4,6 +4,7 @@ import { mdiDotsVertical, mdiCog, mdiDownload, mdiUpload, mdiPaperclip } from '@
 import ThemeMenuItems from './ThemeMenuItems.vue'
 import { useRecipesStore } from '@/stores/recipes'
 import { useMealPlanStore } from '@/stores/mealPlan'
+import { useShoppingListStore } from '@/stores/shoppingList'
 import {
   buildBackup,
   downloadBackup,
@@ -19,6 +20,7 @@ const props = defineProps<{
 
 const recipesStore = useRecipesStore()
 const mealPlanStore = useMealPlanStore()
+const shoppingListStore = useShoppingListStore()
 
 const menuIcon = computed(() => (props.iconType === 'settings' ? mdiCog : mdiDotsVertical))
 
@@ -28,11 +30,17 @@ const parsedBackup = ref<BackupData | null>(null)
 const importError = ref('')
 
 const fileStats = computed<DatabaseStats | null>(() =>
-  parsedBackup.value ? summarize(parsedBackup.value.recipes, parsedBackup.value.mealPlan) : null
+  parsedBackup.value
+    ? summarize(
+        parsedBackup.value.recipes,
+        parsedBackup.value.mealPlan,
+        parsedBackup.value.shoppingLists
+      )
+    : null
 )
 
 const currentStats = computed<DatabaseStats>(() =>
-  summarize(recipesStore.recipes, mealPlanStore.entries)
+  summarize(recipesStore.recipes, mealPlanStore.entries, shoppingListStore.savedLists)
 )
 
 function formatDate(value: string | undefined): string {
@@ -42,7 +50,14 @@ function formatDate(value: string | undefined): string {
 }
 
 function exportData() {
-  downloadBackup(buildBackup(recipesStore.recipes, mealPlanStore.entries))
+  downloadBackup(
+    buildBackup(
+      recipesStore.recipes,
+      mealPlanStore.entries,
+      new Date().toISOString(),
+      shoppingListStore.savedLists
+    )
+  )
 }
 
 function resetImport() {
@@ -78,6 +93,7 @@ function confirmImport() {
   if (!parsedBackup.value) return
   recipesStore.replaceAll(parsedBackup.value.recipes)
   mealPlanStore.replaceAll(parsedBackup.value.mealPlan)
+  shoppingListStore.replaceAll(parsedBackup.value.shoppingLists)
   closeImportDialog()
 }
 
@@ -166,6 +182,11 @@ defineExpose({
                 <td>Planned meals</td>
                 <td class="text-right">{{ currentStats.plannedMealCount }}</td>
                 <td class="text-right">{{ fileStats.plannedMealCount }}</td>
+              </tr>
+              <tr>
+                <td>Shopping lists</td>
+                <td class="text-right">{{ currentStats.shoppingListCount }}</td>
+                <td class="text-right">{{ fileStats.shoppingListCount }}</td>
               </tr>
               <tr>
                 <td>Last planned meal</td>

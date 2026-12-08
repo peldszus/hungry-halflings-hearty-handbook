@@ -41,6 +41,12 @@ const router = createRouter({
       path: '/shopping-list',
       name: 'shopping-list',
       component: () => import('@/views/ShoppingListView.vue'),
+      meta: { nav: 'shopping-list', title: 'Shopping Lists', showBackButton: true },
+    },
+    {
+      path: '/shopping-list/:id',
+      name: 'shopping-list-detail',
+      component: () => import('@/views/ShoppingListDetailView.vue'),
       meta: { nav: 'shopping-list', title: 'Shopping List', showBackButton: true },
     },
     {
