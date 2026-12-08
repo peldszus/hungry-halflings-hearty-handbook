@@ -1,0 +1,1 @@
+function r(t){return new Date(`${t}T00:00:00`)}const a=new Intl.DateTimeFormat("en-US",{day:"numeric",month:"short",year:"numeric"});function m(t,e){const n=a.format(r(t));if(t===e)return n;const o=a.format(r(e));return`${n} – ${o}`}export{m as f};
