@@ -159,7 +159,7 @@ describe('ShoppingListView', () => {
     ).toBeUndefined()
   })
 
-  it('creates a list and shows it in the saved lists', async () => {
+  it('creates a list, clears the preview and opens the new list', async () => {
     const recipes = useRecipesStore()
     const mealPlan = useMealPlanStore()
     const recipe = recipes.addRecipe({
@@ -175,10 +175,14 @@ describe('ShoppingListView', () => {
     await wrapper.vm.$nextTick()
 
     await wrapper.get('[data-testid="create-shopping-list"]').trigger('click')
+    await flushPromises()
 
     expect(store.savedLists).toHaveLength(1)
-    expect(wrapper.text()).toContain('Jun 15, 2026 – Jun 21, 2026')
-    expect(wrapper.text()).toContain('0 of 1 bought')
+    expect(store.startDate).toBe('')
+    expect(store.endDate).toBe('')
+    expect(wrapper.text()).not.toContain('Ingredients')
+    expect(wrapper.vm.$router.currentRoute.value.name).toBe('shopping-list-detail')
+    expect(wrapper.vm.$router.currentRoute.value.params.id).toBe(store.savedLists[0].id)
   })
 
   it('renders saved lists sorted by start date', () => {

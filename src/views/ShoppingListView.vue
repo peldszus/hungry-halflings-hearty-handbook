@@ -12,7 +12,7 @@ import { formatDateRange } from '@/utils/dateRange'
 
 const router = useRouter()
 const store = useShoppingListStore()
-const { show, showUndo } = useSnackbar()
+const { showUndo } = useSnackbar()
 
 function itemLabel(item: ShoppingListItem) {
   const parts: string[] = []
@@ -33,10 +33,8 @@ function openList(id: string) {
 function createList() {
   const list = store.createList()
   if (!list) return
-  show({
-    text: `Shopping list created for ${formatDateRange(list.startDate, list.endDate)}`,
-    action: { label: 'Open', handler: () => openList(list.id) },
-  })
+  store.setRange('', '')
+  openList(list.id)
 }
 
 function deleteList(list: SavedShoppingList) {
