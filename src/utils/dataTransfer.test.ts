@@ -9,6 +9,7 @@ import {
 } from './dataTransfer'
 import type { Recipe } from '@/stores/recipes'
 import type { MealPlanEntry } from '@/stores/mealPlan'
+import type { SavedShoppingList } from '@/stores/shoppingList'
 
 function recipe(overrides: Partial<Recipe> = {}): Recipe {
   return {
@@ -28,6 +29,20 @@ const entries: MealPlanEntry[] = [
   { date: '2026-06-20', recipeId: 'r1' },
 ]
 
+function savedList(overrides: Partial<SavedShoppingList> = {}): SavedShoppingList {
+  return {
+    id: 'list-1',
+    startDate: '2026-06-14',
+    endDate: '2026-06-20',
+    createdAt: '2026-06-13T10:00:00.000Z',
+    items: [
+      { ingredient: 'flour', quantity: 500, unit: 'g', checked: true },
+      { ingredient: 'salt', checked: false },
+    ],
+    ...overrides,
+  }
+}
+
 describe('buildBackup', () => {
   it('wraps the data with app id, version and export time', () => {
     const backup = buildBackup([recipe()], entries, '2026-06-29T14:30:00.000Z')
@@ -43,6 +58,15 @@ describe('buildBackup', () => {
     const backup = buildBackup([], [])
     const stamp = new Date(backup.exportedAt).getTime()
     expect(stamp).toBeGreaterThanOrEqual(before)
+  })
+
+  it('includes saved shopping lists', () => {
+    const backup = buildBackup([], [], '2026-06-29T14:30:00.000Z', [savedList()])
+    expect(backup.shoppingLists).toEqual([savedList()])
+  })
+
+  it('defaults shoppingLists to an empty array for legacy call sites', () => {
+    expect(buildBackup([], []).shoppingLists).toEqual([])
   })
 })
 
@@ -63,6 +87,75 @@ describe('parseBackup', () => {
       expect(result.data.recipes).toHaveLength(1)
       expect(result.data.mealPlan).toHaveLength(2)
       expect(result.data.exportedAt).toBe('2026-06-29T14:30:00.000Z')
+    }
+  })
+
+  it('round-trips saved shopping lists with their checked state', () => {
+    const list = savedList()
+    const json = JSON.stringify(
+      buildBackup([recipe()], entries, '2026-06-29T14:30:00.000Z', [list])
+    )
+    const result = parseBackup(json)
+    expect('data' in result).toBe(true)
+    if ('data' in result) expect(result.data.shoppingLists).toEqual([list])
+  })
+
+  it('imports a legacy backup without shopping lists', () => {
+    const legacy = buildBackup([recipe()], entries) as unknown as Record<string, unknown>
+    delete legacy.shoppingLists
+    const result = parseBackup(JSON.stringify(legacy))
+    expect('data' in result).toBe(true)
+    if ('data' in result) expect(result.data.shoppingLists).toEqual([])
+  })
+
+  it('rejects shopping list data that is not an array', () => {
+    const json = JSON.stringify({ ...buildBackup([], []), shoppingLists: 'nope' })
+    expect(parseBackup(json)).toEqual({
+      error: expect.stringContaining('shopping list'),
+    })
+  })
+
+  it('rejects a saved shopping list that is not an object', () => {
+    const json = JSON.stringify(
+      buildBackup([], [], undefined, ['nope' as unknown as SavedShoppingList])
+    )
+    expect(parseBackup(json)).toHaveProperty('error')
+  })
+
+  it('rejects a saved shopping list missing its id or dates', () => {
+    const broken = savedList() as unknown as Record<string, unknown>
+    delete broken.id
+    expect(
+      parseBackup(
+        JSON.stringify(buildBackup([], [], undefined, [broken as unknown as SavedShoppingList]))
+      )
+    ).toHaveProperty('error')
+  })
+
+  it('rejects a saved shopping list with an invalid item', () => {
+    const broken = savedList({
+      items: [{ checked: true } as unknown as SavedShoppingList['items'][0]],
+    })
+    expect(parseBackup(JSON.stringify(buildBackup([], [], undefined, [broken])))).toHaveProperty(
+      'error'
+    )
+  })
+
+  it('defaults missing checked and createdAt fields on imported lists', () => {
+    const legacy = {
+      id: 'list-1',
+      startDate: '2026-06-14',
+      endDate: '2026-06-20',
+      items: [{ ingredient: 'salt' }],
+    }
+    const result = parseBackup(
+      JSON.stringify(buildBackup([], [], undefined, [legacy as unknown as SavedShoppingList]))
+    )
+    expect('data' in result).toBe(true)
+    if ('data' in result) {
+      const imported = result.data.shoppingLists[0]
+      expect(imported.createdAt).toBe(new Date(0).toISOString())
+      expect(imported.items[0]).toEqual({ ingredient: 'salt', checked: false })
     }
   })
 
@@ -243,13 +336,20 @@ describe('summarize', () => {
     const stats = summarize([recipe(), recipe({ id: 'r2' })], entries)
     expect(stats.recipeCount).toBe(2)
     expect(stats.plannedMealCount).toBe(2)
+    expect(stats.shoppingListCount).toBe(0)
     expect(stats.lastMealDate).toBe('2026-06-20')
+  })
+
+  it('counts saved shopping lists', () => {
+    const stats = summarize([], entries, [savedList(), savedList({ id: 'list-2' })])
+    expect(stats.shoppingListCount).toBe(2)
   })
 
   it('reports an undefined last meal date for an empty plan', () => {
     const stats = summarize([], [])
     expect(stats.recipeCount).toBe(0)
     expect(stats.plannedMealCount).toBe(0)
+    expect(stats.shoppingListCount).toBe(0)
     expect(stats.lastMealDate).toBeUndefined()
   })
 })

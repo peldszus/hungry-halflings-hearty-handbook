@@ -5,6 +5,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import HomeView from './HomeView.vue'
 import { useRecipesStore } from '@/stores/recipes'
 import { useMealPlanStore } from '@/stores/mealPlan'
+import { useShoppingListStore } from '@/stores/shoppingList'
 
 /** The view reads "today" from the clock, so tests seed dates relative to it the same way. */
 function isoDaysFromToday(offset: number): string {
@@ -56,6 +57,29 @@ describe('HomeView', () => {
       const text = mountHome().text()
       expect(text).toContain('No recipes yet')
       expect(text).toContain("Today isn't planned")
+      expect(text).toContain('No shopping lists')
+    })
+
+    it('shows the number of saved shopping lists', () => {
+      const shopping = useShoppingListStore()
+      shopping.replaceAll([
+        {
+          id: 'list-1',
+          startDate: '2026-06-14',
+          endDate: '2026-06-20',
+          createdAt: '2026-06-13T10:00:00.000Z',
+          items: [],
+        },
+        {
+          id: 'list-2',
+          startDate: '2026-07-01',
+          endDate: '2026-07-07',
+          createdAt: '2026-06-30T10:00:00.000Z',
+          items: [],
+        },
+      ])
+
+      expect(mountHome().text()).toContain('2 shopping lists')
     })
 
     it('counts a day with only a meal note towards the streak', () => {

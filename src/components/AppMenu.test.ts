@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import AppMenu from './AppMenu.vue'
 import { useRecipesStore, type Recipe } from '@/stores/recipes'
 import { useMealPlanStore } from '@/stores/mealPlan'
+import { useShoppingListStore, type SavedShoppingList } from '@/stores/shoppingList'
 import { buildBackup } from '@/utils/dataTransfer'
 
 function recipe(overrides: Partial<Recipe> = {}): Recipe {
@@ -26,6 +27,17 @@ function fileFromText(text: string): File {
     Object.defineProperty(file, 'text', { value: () => Promise.resolve(text) })
   }
   return file
+}
+
+function savedList(overrides: Partial<SavedShoppingList> = {}): SavedShoppingList {
+  return {
+    id: 'list-1',
+    startDate: '2026-06-14',
+    endDate: '2026-06-20',
+    createdAt: '2026-06-13T10:00:00.000Z',
+    items: [{ ingredient: 'flour', checked: true }],
+    ...overrides,
+  }
 }
 
 function mountMenu() {
@@ -104,16 +116,21 @@ describe('AppMenu', () => {
     expect(document.querySelector('[data-testid="confirm-import"]')).not.toBeNull()
   })
 
-  it('overwrites both stores when confirming the import', async () => {
+  it('overwrites all three stores when confirming the import', async () => {
     const wrapper = mountMenu()
     const recipesStore = useRecipesStore()
     const mealPlanStore = useMealPlanStore()
+    const shoppingListStore = useShoppingListStore()
     recipesStore.addRecipe({ name: 'Old', ingredients: [], servings: 1 })
     mealPlanStore.assign('2026-01-01', recipesStore.recipes[0].id)
+    shoppingListStore.replaceAll([savedList({ id: 'old-list' })])
 
+    const importedList = savedList({ id: 'imported-list' })
     const backup = buildBackup(
       [recipe({ id: 'imported' })],
-      [{ date: '2026-07-01', recipeId: 'imported' }]
+      [{ date: '2026-07-01', recipeId: 'imported' }],
+      undefined,
+      [importedList]
     )
     wrapper.vm.openImportDialog()
     await wrapper.vm.onFileSelected(fileFromText(JSON.stringify(backup)))
@@ -125,7 +142,36 @@ describe('AppMenu', () => {
     expect(recipesStore.recipes).toHaveLength(1)
     expect(recipesStore.recipes[0].id).toBe('imported')
     expect(mealPlanStore.entries).toEqual([{ date: '2026-07-01', recipeId: 'imported' }])
+    expect(shoppingListStore.savedLists).toEqual([importedList])
     expect(wrapper.vm.importDialog).toBe(false)
+  })
+
+  it('previews the saved shopping list count', async () => {
+    const wrapper = mountMenu()
+    const backup = buildBackup([], [], undefined, [savedList(), savedList({ id: 'list-2' })])
+    wrapper.vm.openImportDialog()
+    await wrapper.vm.onFileSelected(fileFromText(JSON.stringify(backup)))
+    await flushPromises()
+
+    expect(wrapper.vm.fileStats).toMatchObject({ shoppingListCount: 2 })
+  })
+
+  it('imports a legacy backup with no shopping lists', async () => {
+    const wrapper = mountMenu()
+    const shoppingListStore = useShoppingListStore()
+    shoppingListStore.replaceAll([savedList({ id: 'existing-list' })])
+
+    const legacy = buildBackup([], []) as unknown as Record<string, unknown>
+    delete legacy.shoppingLists
+    wrapper.vm.openImportDialog()
+    await wrapper.vm.onFileSelected(fileFromText(JSON.stringify(legacy)))
+    await flushPromises()
+
+    expect(wrapper.vm.importError).toBe('')
+    wrapper.vm.confirmImport()
+    await flushPromises()
+
+    expect(shoppingListStore.savedLists).toEqual([])
   })
 
   it('leaves the database untouched when cancelling', async () => {

@@ -1,5 +1,6 @@
 import type { Recipe, Ingredient } from '@/stores/recipes'
 import type { MealPlanEntry } from '@/stores/mealPlan'
+import type { SavedShoppingList, SavedShoppingListItem } from '@/stores/shoppingList'
 
 export const APP_ID = 'hungry-halflings-hearty-handbook'
 export const BACKUP_VERSION = 1
@@ -10,18 +11,21 @@ export interface BackupData {
   exportedAt: string
   recipes: Recipe[]
   mealPlan: MealPlanEntry[]
+  shoppingLists: SavedShoppingList[]
 }
 
 export interface DatabaseStats {
   recipeCount: number
   plannedMealCount: number
+  shoppingListCount: number
   lastMealDate: string | undefined
 }
 
 export function buildBackup(
   recipes: Recipe[],
   mealPlan: MealPlanEntry[],
-  exportedAt: string = new Date().toISOString()
+  exportedAt: string = new Date().toISOString(),
+  shoppingLists: SavedShoppingList[] = []
 ): BackupData {
   return {
     app: APP_ID,
@@ -29,6 +33,7 @@ export function buildBackup(
     exportedAt,
     recipes,
     mealPlan,
+    shoppingLists,
   }
 }
 
@@ -120,6 +125,44 @@ function normalizeMealPlanEntry(value: unknown): MealPlanEntry | null {
   return entry
 }
 
+// Returns the normalized saved shopping list item, or null if it is too broken to keep.
+function normalizeSavedShoppingListItem(value: unknown): SavedShoppingListItem | null {
+  if (!isRecord(value)) return null
+  if (typeof value.ingredient !== 'string') return null
+
+  const item: SavedShoppingListItem = {
+    ingredient: value.ingredient,
+    checked: typeof value.checked === 'boolean' ? value.checked : false,
+  }
+  if (typeof value.quantity === 'number') item.quantity = value.quantity
+  if (typeof value.unit === 'string') item.unit = value.unit
+  return item
+}
+
+// Returns the normalized saved shopping list, or null if it is too broken to keep.
+function normalizeSavedShoppingList(value: unknown): SavedShoppingList | null {
+  if (!isRecord(value)) return null
+  if (typeof value.id !== 'string') return null
+  if (typeof value.startDate !== 'string') return null
+  if (typeof value.endDate !== 'string') return null
+  if (!Array.isArray(value.items)) return null
+
+  const items: SavedShoppingListItem[] = []
+  for (const raw of value.items) {
+    const item = normalizeSavedShoppingListItem(raw)
+    if (!item) return null
+    items.push(item)
+  }
+
+  return {
+    id: value.id,
+    startDate: value.startDate,
+    endDate: value.endDate,
+    createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date(0).toISOString(),
+    items,
+  }
+}
+
 export type ParseResult = { data: BackupData } | { error: string }
 
 export function parseBackup(text: string): ParseResult {
@@ -161,6 +204,19 @@ export function parseBackup(text: string): ParseResult {
     if (entry.recipeId || entry.dayNote || entry.mealNote) mealPlan.push(entry)
   }
 
+  // Added after the first backup format was released. A missing field is a legacy backup, not
+  // an error; only a present-but-malformed value is rejected.
+  const rawShoppingLists = parsed.shoppingLists ?? []
+  if (!Array.isArray(rawShoppingLists)) {
+    return { error: 'The backup contains invalid shopping list data.' }
+  }
+  const shoppingLists: SavedShoppingList[] = []
+  for (const raw of rawShoppingLists) {
+    const list = normalizeSavedShoppingList(raw)
+    if (!list) return { error: 'The backup contains invalid shopping list data.' }
+    shoppingLists.push(list)
+  }
+
   return {
     data: {
       app: parsed.app,
@@ -168,15 +224,21 @@ export function parseBackup(text: string): ParseResult {
       exportedAt: parsed.exportedAt,
       recipes,
       mealPlan,
+      shoppingLists,
     },
   }
 }
 
-export function summarize(recipes: Recipe[], mealPlan: MealPlanEntry[]): DatabaseStats {
+export function summarize(
+  recipes: Recipe[],
+  mealPlan: MealPlanEntry[],
+  shoppingLists: SavedShoppingList[] = []
+): DatabaseStats {
   const dates = mealPlan.map((e) => e.date)
   return {
     recipeCount: recipes.length,
     plannedMealCount: mealPlan.length,
+    shoppingListCount: shoppingLists.length,
     lastMealDate: dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : undefined,
   }
 }

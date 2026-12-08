@@ -9,10 +9,12 @@ import {
 } from '@mdi/js'
 import { useRecipesStore } from '@/stores/recipes'
 import { useMealPlanStore } from '@/stores/mealPlan'
+import { useShoppingListStore } from '@/stores/shoppingList'
 import { formatRelativeTime } from '@/utils/relativeTime'
 
 const recipesStore = useRecipesStore()
 const mealPlanStore = useMealPlanStore()
+const shoppingListStore = useShoppingListStore()
 
 function pluralise(count: number, noun: string, none: string): string {
   if (count === 0) return none
@@ -63,12 +65,11 @@ const destinations = computed(() => [
     text: 'Assign recipes to days in your weekly plan.',
   },
   {
-    // Derived on demand from a date range the user picks, so there is nothing to count here.
     to: '/shopping-list',
     icon: mdiCart,
     title: 'Shopping List',
-    subtitle: '',
-    text: 'Generate a shopping list from your meal plan.',
+    subtitle: pluralise(shoppingListStore.savedLists.length, 'shopping list', 'No shopping lists'),
+    text: 'Create and tick off shopping lists from your meal plan.',
   },
 ])
 </script>

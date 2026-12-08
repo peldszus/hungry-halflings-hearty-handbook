@@ -14,6 +14,13 @@
   font-size: 0.6875rem;
 }
 
+/* Detail-screen titles sit above the text-h6 scale at 1.5rem, while section headers such as
+   "Ingredients" and "Notes" stay at text-subtitle-1 (1rem). */
+.detail-title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
 /*
  * Floating action button, used by Recipes and Meal Plan for each screen's primary action.
  *
