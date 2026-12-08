@@ -41,7 +41,7 @@ function deleteList() {
     <v-container v-if="list">
       <div class="d-flex align-center mb-2">
         <div class="flex-grow-1">
-          <h1 class="text-h6">{{ formatDateRange(list.startDate, list.endDate) }}</h1>
+          <h1 class="text-h6 detail-title">{{ formatDateRange(list.startDate, list.endDate) }}</h1>
           <p class="text-body-2 text-medium-emphasis mb-0">
             {{ checkedCount }} of {{ list.items.length }} bought
           </p>

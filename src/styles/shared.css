@@ -14,6 +14,13 @@
   font-size: 0.6875rem;
 }
 
+/* Detail-screen titles sit slightly below text-h6 (title-large) so the heading does not compete
+   with the app bar on phone layouts. */
+.detail-title {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
 /*
  * Floating action button, used by Recipes and Meal Plan for each screen's primary action.
  *

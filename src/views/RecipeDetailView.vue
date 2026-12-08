@@ -148,7 +148,7 @@ const notesHtml = computed(() => {
     <template v-if="recipe">
       <v-container>
         <div class="d-flex align-center mb-2">
-          <h1 class="text-h6 flex-grow-1">{{ recipe.name }}</h1>
+          <h1 class="text-h6 detail-title flex-grow-1">{{ recipe.name }}</h1>
           <v-btn
             :icon="recipe.favourite ? mdiStar : mdiStarOutline"
             variant="text"
