@@ -27,14 +27,20 @@ function makeRouter() {
   })
 }
 
+// v-combobox renders a hidden input for native form submission, so the visible
+// field has to be selected explicitly.
 function fieldByTestId(wrapper: ReturnType<typeof mount>, testId: string) {
-  return wrapper.find(`[data-testid="${testId}"] input`)
+  return wrapper.find(`[data-testid="${testId}"] input:not([type="hidden"])`)
 }
 
 describe('RecipeEditView', () => {
   beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
+    // Start from a clean history entry. A hash left over from an earlier test
+    // would become this router's initial route, and a pending history traversal
+    // could then land mid-test.
+    window.history.replaceState(null, '', '#/recipes')
   })
 
   it('renders the form in create mode', async () => {
@@ -100,9 +106,7 @@ describe('RecipeEditView', () => {
     )
     const labelsField = wrapper.find('[data-testid="recipe-labels"]')
     expect(labelsField.text()).toContain('dinner')
-    expect(
-      wrapper.find('[data-testid="ingredient-name"] input').element.getAttribute('value')
-    ).toBe('pasta')
+    expect(fieldByTestId(wrapper, 'ingredient-name').element.getAttribute('value')).toBe('pasta')
   })
 
   it('saves a duplicated recipe as a new recipe without changing the original', async () => {
@@ -348,7 +352,7 @@ describe('RecipeEditView', () => {
     const recipeId = id || store.recipes[0].id
 
     const router = makeRouter()
-    router.push({ name: 'recipe-edit', params: { id: recipeId } })
+    await router.push({ name: 'recipe-edit', params: { id: recipeId } })
     await router.isReady()
 
     const wrapper = mount(RouterHost, { global: { plugins: [router, pinia] } })
@@ -430,7 +434,7 @@ describe('RecipeEditView', () => {
     const wrapper = mount(RecipeEditView, { global: { plugins: [router, pinia] } })
     await fieldByTestId(wrapper, 'recipe-name').setValue('Bread')
 
-    const ingredientInput = wrapper.find('[data-testid="ingredient-name"] input')
+    const ingredientInput = fieldByTestId(wrapper, 'ingredient-name')
     await ingredientInput.setValue('flour')
 
     const quantityInput = wrapper.find('[data-testid="ingredient-row"] input[type="number"]')
