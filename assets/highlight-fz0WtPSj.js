@@ -1,0 +1,1 @@
+function e(e,t){if(!t)return[{text:e,matched:!1}];let n=e.toLowerCase().indexOf(t.toLowerCase());if(n===-1)return[{text:e,matched:!1}];let r=[],i=e.slice(0,n),a=e.slice(n,n+t.length),o=e.slice(n+t.length);return i&&r.push({text:i,matched:!1}),r.push({text:a,matched:!0}),o&&r.push({text:o,matched:!1}),r}export{e as t};
