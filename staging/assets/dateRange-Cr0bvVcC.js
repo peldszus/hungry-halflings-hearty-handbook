@@ -1,0 +1,1 @@
+function e(e){return new Date(`${e}T00:00:00`)}var t=new Intl.DateTimeFormat(`en-US`,{day:`numeric`,month:`short`,year:`numeric`});function n(n,r){let i=t.format(e(n));return n===r?i:`${i} – ${t.format(e(r))}`}export{n as t};
